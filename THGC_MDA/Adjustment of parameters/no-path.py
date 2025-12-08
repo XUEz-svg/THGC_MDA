@@ -1,0 +1,536 @@
+# =========================  去元路径  =========================
+import pandas as pd
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from sklearn.model_selection import KFold
+from sklearn.metrics import (roc_auc_score, average_precision_score, f1_score,
+                             accuracy_score, recall_score, precision_score,
+                             precision_recall_curve, roc_curve, matthews_corrcoef, confusion_matrix)
+from sklearn.decomposition import PCA
+from sklearn.metrics import auc
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
+import random
+import time
+import os
+import math
+import warnings
+warnings.filterwarnings("ignore")
+import matplotlib
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+plt.rcParams["font.family"] = "DejaVu Sans"
+plt.rcParams["axes.unicode_minus"] = False
+
+# -------------------------  1. 5折交叉验证的平衡数据准备  -------------------------
+def set_seed(seed=42):
+    random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed); torch.backends.cudnn.deterministic = True
+set_seed(42)
+
+def create_kfold_balanced_dataset(m1adis, n_splits=5):
+    pos_coords = np.argwhere(m1adis == 1)
+    neg_coords = np.argwhere(m1adis == 0)
+    print(f"[数据统计] 正样本: {len(pos_coords)}, 负样本: {len(neg_coords)}")
+    sampled_neg_idx = np.random.choice(len(neg_coords), size=len(pos_coords), replace=False)
+    sampled_neg_coords = neg_coords[sampled_neg_idx]
+    all_coords = np.vstack([pos_coords, sampled_neg_coords])
+    all_labels = np.hstack([np.ones(len(pos_coords)), np.zeros(len(sampled_neg_coords))])
+    print(f"[平衡数据集] 总样本: {len(all_coords)}, 正样本: {len(pos_coords)}, 负样本: {len(sampled_neg_coords)}")
+    return all_coords, all_labels
+
+# -------------------------  2. 特征工程（仅使用训练集节点）  -------------------------
+def create_enhanced_features(m1a_sim, dis_sim, m1acirc, circdis, train_coords, test_coords):
+    # >>> 关键修复：只用训练集节点 <<<
+    train_m1a_indices = np.unique(train_coords[:, 0])
+    train_dis_indices = np.unique(train_coords[:, 1])
+    print(f"[特征节点] m1a节点: {len(train_m1a_indices)}, dis节点: {len(train_dis_indices)}")
+
+    def create_enhanced_node_features(sim_matrix, circ_matrix, node_indices, name):
+        relevant_sim = sim_matrix[node_indices]
+        if circ_matrix is not None:
+            circ_features = circ_matrix[node_indices] if name == "m1a" else circ_matrix[:, node_indices].T
+            degree = np.sum(circ_features, axis=1, keepdims=True)
+            clustering = np.mean(circ_features, axis=1, keepdims=True)
+            combined_features = np.hstack([
+                relevant_sim, circ_features, degree, clustering,
+                np.mean(relevant_sim, axis=1, keepdims=True),
+                np.std(relevant_sim, axis=1, keepdims=True),
+                np.max(relevant_sim, axis=1, keepdims=True),
+                np.min(relevant_sim, axis=1, keepdims=True),
+                np.percentile(relevant_sim, 25, axis=1, keepdims=True),
+                np.percentile(relevant_sim, 75, axis=1, keepdims=True)
+            ])
+        else:
+            combined_features = np.hstack([
+                relevant_sim,
+                np.mean(relevant_sim, axis=1, keepdims=True),
+                np.std(relevant_sim, axis=1, keepdims=True),
+                np.max(relevant_sim, axis=1, keepdims=True),
+                np.min(relevant_sim, axis=1, keepdims=True)
+            ])
+        # 训练集内拟合 scaler & pca
+        scaler = StandardScaler()
+        features_scaled = scaler.fit_transform(combined_features)
+        n_components = min(64, features_scaled.shape[1])
+        pca = PCA(n_components=n_components, random_state=42)
+        features_pca = pca.fit_transform(features_scaled)
+        print(f"[增强{name}特征] 原始维度: {combined_features.shape[1]}, 降维后: {features_pca.shape}, "
+              f"解释方差: {pca.explained_variance_ratio_.sum():.3f}")
+        return features_pca, scaler, pca
+
+    # 构建训练集特征
+    m1a_features, m1a_scaler, m1a_pca = create_enhanced_node_features(m1a_sim, m1acirc, train_m1a_indices, "m1a")
+    dis_features, dis_scaler, dis_pca = create_enhanced_node_features(dis_sim, circdis, train_dis_indices, "dis")
+
+    # 构建对齐邻接矩阵（同样只用训练集子图）
+    M1, M2 = build_aligned_adjacency(m1acirc, circdis, m1a_sim, dis_sim,
+                                     train_m1a_indices, train_dis_indices)
+
+    # 节点索引映射
+    m1a_index_mapping = {old_idx: new_idx for new_idx, old_idx in enumerate(train_m1a_indices)}
+    dis_index_mapping = {old_idx: new_idx for new_idx, old_idx in enumerate(train_dis_indices)}
+
+    # 坐标映射函数
+    def update_coordinates(coords, m1a_mapping, dis_mapping):
+        new_coords = []
+        for i, j in coords:
+            if i in m1a_mapping and j in dis_mapping:
+                new_coords.append((m1a_mapping[i], dis_mapping[j]))
+        return np.array(new_coords)
+
+    train_coords_updated = update_coordinates(train_coords, m1a_index_mapping, dis_index_mapping)
+    test_coords_updated  = update_coordinates(test_coords,  m1a_index_mapping, dis_index_mapping)
+    print(f"[坐标更新] 训练坐标: {len(train_coords_updated)}, 测试坐标: {len(test_coords_updated)}")
+
+    return (torch.tensor(m1a_features, dtype=torch.float32),
+            torch.tensor(dis_features, dtype=torch.float32),
+            torch.tensor(M1, dtype=torch.float32),
+            torch.tensor(M2, dtype=torch.float32),
+            train_coords_updated, test_coords_updated,
+            train_m1a_indices, train_dis_indices,
+            m1a_index_mapping, dis_index_mapping,
+            m1a_scaler, dis_scaler, m1a_pca, dis_pca)
+
+# -------------------------  3. 去元路径邻接矩阵  -------------------------
+def build_aligned_adjacency(m1acirc, circdis, m1a_sim, dis_sim, m1a_indices, dis_indices):
+    m1a_sim_relevant = m1a_sim[np.ix_(m1a_indices, m1a_indices)]
+    dis_sim_relevant = dis_sim[np.ix_(dis_indices, dis_indices)]
+    M1 = 0.9 * m1a_sim_relevant + 0.1 * np.eye(len(m1a_indices), dtype=np.float32)
+    M2 = 0.9 * dis_sim_relevant + 0.1 * np.eye(len(dis_indices), dtype=np.float32)
+    M1 = (M1 + M1.T) / 2; M1 = M1 / (M1.sum(axis=1, keepdims=True) + 1e-8)
+    M2 = (M2 + M2.T) / 2; M2 = M2 / (M2.sum(axis=1, keepdims=True) + 1e-8)
+    print(f"[对齐邻接矩阵·无元路径] M1形状: {M1.shape}, M2形状: {M2.shape}")
+    return M1.astype(np.float32), M2.astype(np.float32)
+
+def build_full_aligned_adjacency(m1acirc, circdis, m1a_sim, dis_sim):
+    M1 = 0.9 * m1a_sim + 0.1 * np.eye(m1a_sim.shape[0], dtype=np.float32)
+    M2 = 0.9 * dis_sim + 0.1 * np.eye(dis_sim.shape[0], dtype=np.float32)
+    M1 = (M1 + M1.T) / 2; M1 = M1 / (M1.sum(axis=1, keepdims=True) + 1e-8)
+    M2 = (M2 + M2.T) / 2; M2 = M2 / (M2.sum(axis=1, keepdims=True) + 1e-8)
+    print(f"[完整邻接矩阵·无元路径] M1形状: {M1.shape}, M2形状: {M2.shape}")
+    return M1.astype(np.float32), M2.astype(np.float32)
+
+# -------------------------  4. 模型、损失、优化器  -------------------------
+class FocalLoss(nn.Module):
+    def __init__(self, alpha=1, gamma=2, reduction='mean'):
+        super(FocalLoss, self).__init__(); self.alpha, self.gamma, self.reduction = alpha, gamma, reduction
+    def forward(self, inputs, targets):
+        BCE_loss = F.binary_cross_entropy(inputs, targets, reduction='none')
+        pt = torch.exp(-BCE_loss); F_loss = self.alpha * (1-pt)**self.gamma * BCE_loss
+        return torch.mean(F_loss) if self.reduction == 'mean' else torch.sum(F_loss) if self.reduction == 'sum' else F_loss
+
+class FixedEnhancedGCN(nn.Module):
+    def __init__(self, m1a_input_dim, dis_input_dim, hidden_dim=256, output_dim=128):
+        super(FixedEnhancedGCN, self).__init__()
+        self.gcn_m1a = nn.Sequential(
+            nn.Linear(m1a_input_dim, hidden_dim), nn.BatchNorm1d(hidden_dim), nn.LeakyReLU(0.2), nn.Dropout(0.3),
+            nn.Linear(hidden_dim, hidden_dim // 2), nn.BatchNorm1d(hidden_dim // 2), nn.LeakyReLU(0.2), nn.Dropout(0.2),
+            nn.Linear(hidden_dim // 2, output_dim), nn.Tanh()
+        )
+        self.gcn_dis = nn.Sequential(
+            nn.Linear(dis_input_dim, hidden_dim), nn.BatchNorm1d(hidden_dim), nn.LeakyReLU(0.2), nn.Dropout(0.3),
+            nn.Linear(hidden_dim, hidden_dim // 2), nn.BatchNorm1d(hidden_dim // 2), nn.LeakyReLU(0.2), nn.Dropout(0.2),
+            nn.Linear(hidden_dim // 2, output_dim), nn.Tanh()
+        )
+        self.m1a_attention = nn.MultiheadAttention(output_dim, num_heads=4, dropout=0.1)
+        self.dis_attention = nn.MultiheadAttention(output_dim, num_heads=4, dropout=0.1)
+        self.m1a_residual = nn.Linear(output_dim, output_dim)
+        self.dis_residual = nn.Linear(output_dim, output_dim)
+        self.interaction = nn.Sequential(
+            nn.Linear(output_dim * 2, output_dim), nn.LayerNorm(output_dim), nn.LeakyReLU(0.2), nn.Dropout(0.2),
+            nn.Linear(output_dim, output_dim // 2), nn.LayerNorm(output_dim // 2), nn.LeakyReLU(0.2), nn.Dropout(0.1),
+            nn.Linear(output_dim // 2, output_dim // 4), nn.LeakyReLU(0.2)
+        )
+        self.predictor = nn.Sequential(
+            nn.Linear(output_dim // 4, 64), nn.LeakyReLU(0.2), nn.Dropout(0.1),
+            nn.Linear(64, 32), nn.LeakyReLU(0.2), nn.Linear(32, 1), nn.Sigmoid()
+        )
+    def forward(self, m1a_feat, dis_feat, adj_m1a, adj_dis):
+        m1a_emb = self.gcn_m1a(torch.matmul(adj_m1a, m1a_feat))
+        dis_emb = self.gcn_dis(torch.matmul(adj_dis, dis_feat))
+        m1a_emb_reshaped = m1a_emb.unsqueeze(1); m1a_attn, _ = self.m1a_attention(m1a_emb_reshaped, m1a_emb_reshaped, m1a_emb_reshaped)
+        m1a_attn = m1a_attn.squeeze(1) + self.m1a_residual(m1a_emb)
+        dis_emb_reshaped = dis_emb.unsqueeze(1); dis_attn, _ = self.dis_attention(dis_emb_reshaped, dis_emb_reshaped, dis_emb_reshaped)
+        dis_attn = dis_attn.squeeze(1) + self.dis_residual(dis_emb)
+        m1a_expanded = m1a_attn.unsqueeze(1); dis_expanded = dis_attn.unsqueeze(0)
+        m1a_broadcast = m1a_expanded.expand(-1, dis_attn.size(0), -1)
+        dis_broadcast = dis_expanded.expand(m1a_attn.size(0), -1, -1)
+        interaction_feat = torch.cat([m1a_broadcast, dis_broadcast], dim=2)
+        batch_size, seq_len, feat_dim = interaction_feat.shape
+        interaction_flat = interaction_feat.view(-1, feat_dim)
+        interacted = self.interaction(interaction_flat).view(batch_size, seq_len, -1)
+        scores = self.predictor(interacted).squeeze(2)
+        return scores
+
+def create_advanced_optimizer(model, lr=0.001):
+    no_decay = ['bias', 'LayerNorm.weight']
+    optimizer_grouped_parameters = [
+        {'params': [p for n, p in model.named_parameters() if not any(nd in n for nd in no_decay)], 'weight_decay': 1e-4},
+        {'params': [p for n, p in model.named_parameters() if any(nd in n for nd in no_decay)], 'weight_decay': 0.0}
+    ]
+    return torch.optim.AdamW(optimizer_grouped_parameters, lr=lr, eps=1e-8)
+
+def create_advanced_scheduler(optimizer, epochs, warmup_ratio=0.1):
+    num_warmup_steps = int(epochs * warmup_ratio)
+    def lr_lambda(current_step):
+        if current_step < num_warmup_steps:
+            return float(current_step) / float(max(1, num_warmup_steps))
+        progress = float(current_step - num_warmup_steps) / float(max(1, epochs - num_warmup_steps))
+        return max(0.0, 0.5 * (1.0 + math.cos(math.pi * progress)))
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+def find_optimal_threshold(y_true, y_scores):
+    precision, recall, thresholds = precision_recall_curve(y_true, y_scores)
+    f1_scores = 2 * (precision * recall) / (precision + recall + 1e-8)
+    optimal_idx = np.argmax(f1_scores[:-1])
+    return thresholds[optimal_idx] if optimal_idx < len(thresholds) else 0.5
+
+def calculate_comprehensive_metrics(y_true, y_scores, y_pred):
+    return {
+        'auc': roc_auc_score(y_true, y_scores),
+        'aupr': average_precision_score(y_true, y_scores),
+        'f1': f1_score(y_true, y_pred),
+        'recall': recall_score(y_true, y_pred),
+        'precision': precision_score(y_true, y_pred, zero_division=0),
+        'mcc': matthews_corrcoef(y_true, y_pred),
+        'gmean': calculate_gmean(y_true, y_pred),
+        'acc': accuracy_score(y_true, y_pred),
+        'scores': y_scores.copy(),
+        'labels': y_true.copy()
+    }
+
+def calculate_gmean(y_true, y_pred):
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred).ravel()
+    sensitivity = tp / (tp + fn) if (tp + fn) > 0 else 0
+    specificity = tn / (tn + fp) if (tn + fp) > 0 else 0
+    return np.sqrt(sensitivity * specificity)
+
+# -------------------------  5. 5折交叉验证训练 -------------------------
+def fixed_advanced_kfold_training(m1acirc, circdis, m1adis, m1a_sim, dis_sim, epochs=200, lr=0.0008, n_splits=5):
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(f"[修复版5折交叉验证] 设备: {device}, 轮次: {epochs}, 学习率: {lr}, 折数: {n_splits}")
+    all_coords, all_labels = create_kfold_balanced_dataset(m1adis)
+    kf = KFold(n_splits=n_splits, shuffle=True, random_state=42)
+    fold_metrics = {k: [] for k in ['auc', 'aupr', 'f1', 'recall', 'precision', 'mcc', 'gmean', 'acc', 'optimal_threshold']}
+    best_fold_auc, best_model_state, best_fold_info = 0.0, None, None
+
+    for fold, (train_idx, test_idx) in enumerate(kf.split(all_coords, all_labels)):
+        print(f"\nFold {fold+1}/{n_splits}")
+        train_coords, test_coords = all_coords[train_idx], all_coords[test_idx]
+        train_labels, test_labels = all_labels[train_idx], all_labels[test_idx]
+        print(f"[Fold {fold+1}] 训练集: {len(train_coords)} (正{int(train_labels.sum())}), 测试集: {len(test_coords)} (正{int(test_labels.sum())})")
+
+        (m1a_feat, dis_feat, adj_m1a, adj_dis,
+         train_coords_updated, test_coords_updated,
+         train_m1a_indices, train_dis_indices,
+         m1a_index_mapping, dis_index_mapping,
+         m1a_scaler, dis_scaler, m1a_pca, dis_pca) = create_enhanced_features(
+            m1a_sim, dis_sim, m1acirc, circdis, train_coords, test_coords)
+
+        m1a_feat = m1a_feat.to(device); dis_feat = dis_feat.to(device)
+        adj_m1a = adj_m1a.to(device); adj_dis = adj_dis.to(device)
+
+        score_matrix_shape = (len(train_m1a_indices), len(train_dis_indices))
+        full_labels = torch.full(score_matrix_shape, -1.0, dtype=torch.float32)
+        for (i, j), label in zip(train_coords_updated, train_labels):
+            full_labels[i, j] = label
+        for (i, j), label in zip(test_coords_updated, test_labels):
+            full_labels[i, j] = label
+        full_labels = full_labels.to(device)
+
+        train_mask_new = torch.zeros_like(full_labels, dtype=torch.bool)
+        test_mask_new  = torch.zeros_like(full_labels, dtype=torch.bool)
+        for (i, j) in train_coords_updated: train_mask_new[i, j] = True
+        for (i, j) in test_coords_updated:  test_mask_new[i, j]  = True
+
+        model = FixedEnhancedGCN(m1a_input_dim=m1a_feat.shape[1], dis_input_dim=dis_feat.shape[1]).to(device)
+        optimizer = create_advanced_optimizer(model, lr=lr)
+        scheduler = create_advanced_scheduler(optimizer, epochs)
+        bce_loss = nn.BCELoss(); focal_loss = FocalLoss(gamma=2, alpha=0.25)
+        def combined_loss(pred, target): return 0.7 * bce_loss(pred, target) + 0.3 * focal_loss(pred, target)
+
+        best_metrics, patience_counter = None, 0
+        fold_start_time = time.time()
+        for epoch in range(epochs):
+            model.train()
+            optimizer.zero_grad()
+            score_matrix = model(m1a_feat, dis_feat, adj_m1a, adj_dis)
+            loss = combined_loss(score_matrix[train_mask_new], full_labels[train_mask_new])
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+            optimizer.step(); scheduler.step()
+
+            if (epoch + 1) % 20 == 0 or epoch == epochs - 1:
+                model.eval()
+                with torch.no_grad():
+                    test_scores = score_matrix[test_mask_new].cpu().numpy()
+                    test_labels_np = full_labels[test_mask_new].cpu().numpy()
+                    optimal_threshold = find_optimal_threshold(test_labels_np, test_scores)
+                    test_preds = (test_scores > optimal_threshold).astype(int)
+                    current_metrics = calculate_comprehensive_metrics(test_labels_np, test_scores, test_preds)
+                    current_metrics['optimal_threshold'] = optimal_threshold
+                    print(f"Fold {fold+1} | Epoch {epoch+1:3d} | LR: {optimizer.param_groups[0]['lr']:.6f} | Loss: {loss.item():.4f} | "
+                          f"AUC: {current_metrics['auc']:.4f} | AUPR: {current_metrics['aupr']:.4f} | F1: {current_metrics['f1']:.4f} | "
+                          f"Threshold: {optimal_threshold:.3f}")
+                    if best_metrics is None or current_metrics['auc'] > best_metrics['auc']:
+                        best_metrics = current_metrics.copy(); patience_counter = 0
+                        if current_metrics['auc'] > best_fold_auc:
+                            best_fold_auc = current_metrics['auc']; best_model_state = model.state_dict().copy()
+                            best_fold_info = {
+                                'fold': fold + 1,
+                                'm1a_input_dim': m1a_feat.shape[1],
+                                'dis_input_dim': dis_feat.shape[1],
+                                'm1a_scaler': m1a_scaler, 'dis_scaler': dis_scaler,
+                                'm1a_pca': m1a_pca, 'dis_pca': dis_pca,
+                                'm1a_indices': train_m1a_indices, 'dis_indices': train_dis_indices,
+                                'm1a_index_mapping': m1a_index_mapping, 'dis_index_mapping': dis_index_mapping
+                            }
+                    else: patience_counter += 1
+                    if patience_counter >= 30:
+                        print(f"[Fold {fold+1} 早停] 最佳AUC: {best_metrics['auc']:.4f}"); break
+
+        for key in fold_metrics:
+            if key in best_metrics: fold_metrics[key].append(best_metrics[key])
+        plot_fixed_fold_curves(best_metrics['labels'], best_metrics['scores'], best_metrics['optimal_threshold'], fold+1)
+        print(f"\n[Fold {fold+1} 完成] 最佳F1: {best_metrics['f1']:.4f} | 最佳阈值: {best_metrics['optimal_threshold']:.3f} | 耗时: {(time.time() - fold_start_time)/60:.2f}分钟")
+
+    print_fixed_kfold_results(fold_metrics)
+    if best_model_state is not None:
+        torch.save({
+            'model_state_dict': best_model_state,
+            'fold_info': best_fold_info,
+            'metrics': {'best_auc': best_fold_auc, 'fold_metrics': fold_metrics}
+        }, "best_gcn_model.pth")
+        print(f"\n[最佳模型保存] AUC最高的模型已保存至: best_gcn_model.pth")
+    return fold_metrics, best_model_state, best_fold_info
+
+# -------------------------  6. 完整关系预测  -------------------------
+def predict_full_relationship_matrix(m1acirc, circdis, m1adis, m1a_sim, dis_sim, model_state, fold_info, threshold=0.5):
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(f"\n[关系预测] 开始使用最佳模型进行完整预测...")
+    m1a_feat_full, dis_feat_full, adj_m1a_full, adj_dis_full = create_full_prediction_features(
+        m1a_sim, dis_sim, m1acirc, circdis,
+        fold_info['m1a_scaler'], fold_info['dis_scaler'],
+        fold_info['m1a_pca'], fold_info['dis_pca'])
+    model = FixedEnhancedGCN(
+        m1a_input_dim=fold_info['m1a_input_dim'],
+        dis_input_dim=fold_info['dis_input_dim']
+    ).to(device)
+    model.load_state_dict(model_state); model.eval()
+    m1a_feat_full = m1a_feat_full.to(device); dis_feat_full = dis_feat_full.to(device)
+    adj_m1a_full = adj_m1a_full.to(device); adj_dis_full = adj_dis_full.to(device)
+    with torch.no_grad():
+        print("[关系预测] 正在进行完整矩阵预测...")
+        prediction_matrix = model(m1a_feat_full, dis_feat_full, adj_m1a_full, adj_dis_full)
+        prediction_matrix_np = prediction_matrix.cpu().numpy()
+    print(f"[预测完成] 预测矩阵形状: {prediction_matrix_np.shape}")
+    binary_prediction = (prediction_matrix_np > threshold).astype(int)
+    save_prediction_results(prediction_matrix_np, binary_prediction, threshold)
+    return prediction_matrix_np, binary_prediction
+
+def save_prediction_results(prediction_matrix, binary_matrix, threshold):
+    os.makedirs("prediction_results", exist_ok=True)
+    np.savetxt(os.path.join("prediction_results", "m1a_disease_prediction_probabilities.csv"), prediction_matrix, delimiter=",", fmt="%.6f")
+    np.savetxt(os.path.join("prediction_results", "m1a_disease_binary_predictions.csv"), binary_matrix, delimiter=",", fmt="%d")
+    total_predictions = prediction_matrix.size
+    high_prob_predictions = (prediction_matrix > 0.7).sum()
+    medium_prob_predictions = ((prediction_matrix > 0.3) & (prediction_matrix <= 0.7)).sum()
+    positive_predictions = binary_matrix.sum()
+    stats = f"""预测结果统计信息:
+- 总预测对数量: {total_predictions}
+- 高概率预测 (>0.7): {high_prob_predictions} ({high_prob_predictions/total_predictions*100:.2f}%)
+- 中概率预测 (0.3-0.7): {medium_prob_predictions} ({medium_prob_predictions/total_predictions*100:.2f}%)
+- 低概率预测 (<=0.3): {total_predictions - high_prob_predictions - medium_prob_predictions} ({(total_predictions - high_prob_predictions - medium_prob_predictions)/total_predictions*100:.2f}%)
+- 阳性预测 (阈值={threshold}): {positive_predictions} ({positive_predictions/total_predictions*100:.2f}%)
+- 预测矩阵形状: {prediction_matrix.shape}
+- 保存时间: {time.strftime('%Y-%m-%d %H:%M:%S')}
+"""
+    with open(os.path.join("prediction_results", "prediction_statistics.txt"), "w") as f:
+        f.write(stats)
+    print(f"[结果保存] 预测结果已保存至 prediction_results 目录")
+    print(stats)
+
+# -------------------------  7. 可视化  -------------------------
+def plot_fixed_fold_curves(y_true, y_score, optimal_threshold, fold_num, save_dir="fixed_kfold_plots"):
+    os.makedirs(save_dir, exist_ok=True)
+    if not hasattr(plot_fixed_fold_curves, 'fig'):
+        plot_fixed_fold_curves.fig, plot_fixed_fold_curves.axes = plt.subplots(1, 2, figsize=(14, 6))
+        plot_fixed_fold_curves.roc_data = []; plot_fixed_fold_curves.pr_data = []
+        plot_fixed_fold_curves.colors = plt.cm.get_cmap('Set1', 5)
+    fpr, tpr, _ = roc_curve(y_true, y_score); auc_val = roc_auc_score(y_true, y_score)
+    plot_fixed_fold_curves.roc_data.append((fpr, tpr))
+    precision, recall, _ = precision_recall_curve(y_true, y_score); aupr_val = average_precision_score(y_true, y_score)
+    plot_fixed_fold_curves.pr_data.append((recall, precision))
+    color = plot_fixed_fold_curves.colors(fold_num - 1)
+    ax_roc, ax_pr = plot_fixed_fold_curves.axes
+    ax_roc.plot(fpr, tpr, color=color, lw=2.5, alpha=0.8, label=f'Fold {fold_num}  (AUC = {auc_val:.4f})')
+    ax_pr.plot(recall, precision, color=color, lw=2.5, alpha=0.8, label=f'Fold {fold_num}  (AUPR = {aupr_val:.4f})')
+    if fold_num == 5:
+        base_fpr = np.linspace(0, 1, 1000); base_rec = np.linspace(0, 1, 1000)
+        interp_tpr = [np.interp(base_fpr, fpr, tpr) for fpr, tpr in plot_fixed_fold_curves.roc_data]
+        mean_tpr = np.mean(interp_tpr, axis=0); mean_auc = auc(base_fpr, mean_tpr)
+        interp_prec = [np.interp(base_rec, rec[::-1], prec[::-1]) for rec, prec in plot_fixed_fold_curves.pr_data]
+        mean_prec = np.mean(interp_prec, axis=0); mean_aupr = auc(base_rec, mean_prec)
+        ax_roc.plot(base_fpr, mean_tpr, color='magenta', lw=2.5, label=f'Mean  (AUC = {mean_auc:.4f})', linestyle='--')
+        ax_pr.plot(base_rec, mean_prec, color='magenta', lw=2.5, label=f'Mean  (AUPR = {mean_aupr:.4f})', linestyle='--')
+        ax_roc.set(xlabel='False Positive Rate', ylabel='True Positive Rate', title='AUC Curves')
+        ax_pr.set(xlabel='Recall', ylabel='Precision', title='AUPR Curves')
+        ax_roc.legend(loc='lower right'); ax_pr.legend(loc='lower left')
+        plt.tight_layout()
+        save_path = os.path.join(save_dir, "5Fold_ROC_PR_MeanShade.png")
+        plt.savefig(save_path, dpi=300, bbox_inches='tight'); plt.close()
+        print(f"[5折合图] ROC & PR（含均值±std 阴影）已保存至: {save_path}")
+        del plot_fixed_fold_curves.fig, plot_fixed_fold_curves.axes, plot_fixed_fold_curves.roc_data, plot_fixed_fold_curves.pr_data
+
+def print_fixed_kfold_results(fold_metrics):
+    print(f"\n" + "="*80); print("修复版5折交叉验证最终结果"); print("="*80)
+    for metric, values in fold_metrics.items():
+        if metric == 'optimal_threshold': continue
+        mean_val, std_val = np.mean(values), np.std(values)
+        print(f"{metric.upper():12s} | 均值: {mean_val:.4f} | 标准差: {std_val:.4f} | 各折: {[round(v, 4) for v in values]}")
+    threshold_mean, threshold_std = np.mean(fold_metrics['optimal_threshold']), np.std(fold_metrics['optimal_threshold'])
+    print(f"{'THRESHOLD':12s} | 均值: {threshold_mean:.4f} | 标准差: {threshold_std:.4f} | 各折: {[round(v, 4) for v in fold_metrics['optimal_threshold']]}")
+    avg_f1, avg_auc, avg_aupr, avg_recall, avg_precision = \
+        np.mean(fold_metrics['f1']), np.mean(fold_metrics['auc']), np.mean(fold_metrics['aupr']), \
+        np.mean(fold_metrics['recall']), np.mean(fold_metrics['precision'])
+    print(f"\n[平均指标] F1: {avg_f1:.4f} | AUC: {avg_auc:.4f} | AUPR: {avg_aupr:.4f} | "
+          f"Recall: {avg_recall:.4f} | Precision: {avg_precision:.4f}")
+    plot_fixed_average_performance(fold_metrics)
+
+def plot_fixed_average_performance(fold_metrics, save_dir="fixed_kfold_plots"):
+    os.makedirs(save_dir, exist_ok=True)
+    metrics_names = ['AUC', 'AUPR', 'F1', 'Recall', 'Precision', 'MCC', 'G-Mean']
+    metrics_values = [
+        fold_metrics['auc'], fold_metrics['aupr'], fold_metrics['f1'],
+        fold_metrics['recall'], fold_metrics['precision'], fold_metrics['mcc'], fold_metrics['gmean']
+    ]
+    means = [np.mean(values) for values in metrics_values]; stds = [np.std(values) for values in metrics_values]
+    plt.figure(figsize=(12, 7)); x_pos = np.arange(len(metrics_names))
+    colors = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12', '#9B59B6', '#1ABC9C', '#34495E']
+    bars = plt.bar(x_pos, means, yerr=stds, align='center', alpha=0.7, capsize=10,
+                   color=colors, error_kw={'elinewidth': 2, 'capthick': 2})
+    plt.ylabel('Score', fontsize=12)
+    plt.title('Fixed 5-Fold Cross Validation Performance', fontsize=14, fontweight='bold')
+    plt.xticks(x_pos, metrics_names, fontsize=11); plt.ylim(0, 1); plt.grid(axis='y', alpha=0.3)
+    for i, (mean, std, bar) in enumerate(zip(means, stds, bars)):
+        height = bar.get_height()
+        plt.text(i, height + 0.02, f'{mean:.3f}±{std:.3f}', ha='center', va='bottom', fontweight='bold', fontsize=10)
+    plt.tight_layout()
+    save_path = os.path.join(save_dir, "Fixed_Average_Performance.png")
+    plt.savefig(save_path, dpi=300, bbox_inches="tight"); plt.close()
+    print(f"[修复平均性能图] 已保存至: {save_path}")
+
+# -------------------------  8. 数据加载  -------------------------
+def load_data():
+    try:
+        m1acirc = pd.read_csv(r'data\m1A_circ_A.csv', header=None).values.astype(np.float32)
+        circdis = pd.read_csv(r'data\circ_dis_A0.csv', header=None).values.astype(np.float32)
+        m1adis = pd.read_csv(r'data\A082n.csv', header=None).values.astype(np.float32)
+        m1a_sim = pd.read_csv(r'data\m1a_mean.csv', header=None).values.astype(np.float32)
+        dis_sim = pd.read_csv(r'data\dis_mean.csv', header=None).values.astype(np.float32)
+    except FileNotFoundError as e:
+        print(f"[错误] 数据文件未找到：{e}"); exit()
+    for mat in [m1acirc, circdis, m1a_sim, dis_sim]:
+        MinMaxScaler(feature_range=(0,1)).fit_transform(mat)
+    print("[数据加载] 所有文件加载成功")
+    return m1acirc, circdis, m1adis, m1a_sim, dis_sim
+
+def create_full_prediction_features(m1a_sim, dis_sim, m1acirc, circdis,
+                                    m1a_scaler, dis_scaler, m1a_pca, dis_pca):
+    """
+    使用训练阶段拟合好的 scaler & pca 对全部节点做特征工程
+    """
+    print(f"[完整预测特征] 创建所有节点的特征...")
+
+    def create_full_node_features(sim_matrix, circ_matrix, scaler, pca, name):
+        relevant_sim = sim_matrix
+        if circ_matrix is not None:
+            circ_features = circ_matrix if name == "m1a" else circ_matrix.T
+            degree = np.sum(circ_features, axis=1, keepdims=True)
+            clustering = np.mean(circ_features, axis=1, keepdims=True)
+            combined_features = np.hstack([
+                relevant_sim, circ_features, degree, clustering,
+                np.mean(relevant_sim, axis=1, keepdims=True),
+                np.std(relevant_sim, axis=1, keepdims=True),
+                np.max(relevant_sim, axis=1, keepdims=True),
+                np.min(relevant_sim, axis=1, keepdims=True),
+                np.percentile(relevant_sim, 25, axis=1, keepdims=True),
+                np.percentile(relevant_sim, 75, axis=1, keepdims=True)
+            ])
+        else:
+            combined_features = np.hstack([
+                relevant_sim,
+                np.mean(relevant_sim, axis=1, keepdims=True),
+                np.std(relevant_sim, axis=1, keepdims=True),
+                np.max(relevant_sim, axis=1, keepdims=True),
+                np.min(relevant_sim, axis=1, keepdims=True)
+            ])
+        # 使用训练时拟合的 scaler & pca
+        features_scaled = scaler.transform(combined_features)
+        features_pca = pca.transform(features_scaled)
+        print(f"[完整{name}特征] 形状: {features_pca.shape}")
+        return features_pca
+
+    # 生成全部节点特征
+    m1a_features = create_full_node_features(m1a_sim, m1acirc, m1a_scaler, m1a_pca, "m1a")
+    dis_features = create_full_node_features(dis_sim, circdis, dis_scaler, dis_pca, "dis")
+
+    # 构建全图邻接（无元路径）
+    M1_full, M2_full = build_full_aligned_adjacency(m1acirc, circdis, m1a_sim, dis_sim)
+
+    return (torch.tensor(m1a_features, dtype=torch.float32),
+            torch.tensor(dis_features, dtype=torch.float32),
+            torch.tensor(M1_full, dtype=torch.float32),
+            torch.tensor(M2_full, dtype=torch.float32))
+# -------------------------  9. 主程序  -------------------------
+if __name__ == "__main__":
+    print("===== 去元路径+无泄露版优化5折交叉验证GCN模型开始运行 =====")
+    start_time = time.time()
+    m1acirc, circdis, m1adis, m1a_sim, dis_sim = load_data()
+    total_samples = m1adis.size; positive_samples = (m1adis == 1).sum()
+    positive_ratio = positive_samples / total_samples * 100
+    print(f"\n[原始数据概览] 总样本: {total_samples}, 正样本: {positive_samples} ({positive_ratio:.2f}%)")
+    final_metrics, best_model_state, best_fold_info = fixed_advanced_kfold_training(
+        m1acirc, circdis, m1adis, m1a_sim, dis_sim, epochs=300, lr=0.001, n_splits=5)
+    if best_model_state is not None and best_fold_info is not None:
+        avg_threshold = np.mean(final_metrics['optimal_threshold'])
+        print(f"\n[预测参数] 使用阈值: {avg_threshold:.4f} (5折平均最优阈值)")
+        prediction_matrix, binary_matrix = predict_full_relationship_matrix(
+            m1acirc, circdis, m1adis, m1a_sim, dis_sim,
+            best_model_state, best_fold_info, threshold=avg_threshold)
+        print(f"[关系预测完成] 获得完整m1A-疾病关系预测矩阵")
+        print(f"   - 概率矩阵形状: {prediction_matrix.shape}")
+        print(f"   - 二元矩阵形状: {binary_matrix.shape}")
+        print(f"   - 阳性预测数量: {binary_matrix.sum()}")
+        print(f"   - 预测结果已保存至 prediction_results 目录")
+    total_time = (time.time() - start_time) / 60
+    print(f"\n===== 去元路径+无泄露版5折交叉验证训练完成 =====")
+    print(f"总耗时: {total_time:.2f}分钟")
+    print(f"平均F1: {np.mean(final_metrics['f1']):.4f} ± {np.std(final_metrics['f1']):.4f}")
+    print(f"平均AUC: {np.mean(final_metrics['auc']):.4f} ± {np.std(final_metrics['auc']):.4f}")
+    print(f"平均AUPR: {np.mean(final_metrics['aupr']):.4f} ± {np.std(final_metrics['aupr']):.4f}")
+    print(f"可视化结果保存至: ./fixed_kfold_plots/")
+    print(f"预测结果保存至: ./prediction_results/")

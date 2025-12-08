@@ -1,0 +1,408 @@
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+                                    Description GeneRatio     p.adjust 
+
+ 2. 显著富集的细胞组分:
+                                  Description GeneRatio    p.adjust 
+
+ 3. 显著富集的分子功能:
+                                         Description GeneRatio   p.adjust 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0002181             cytoplasmic translation    17/411 0.0004512985 
+
+ 2. 显著富集的细胞组分:
+ GO:0022625 cytosolic large ribosomal subunit     9/421 0.001368170 
+
+ 3. 显著富集的分子功能:
+ GO:0003713       transcription coactivator activity    18/418 0.02775486 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0061484 hematopoietic stem cell homeostasis     7/411 0.0010393257 
+
+ 2. 显著富集的细胞组分:
+ GO:0034399                 nuclear periphery    14/421 0.001368170 
+
+ 3. 显著富集的分子功能:
+ GO:0140297 DNA-binding transcription factor binding    25/418 0.02775486 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0034504     protein localization to nucleus    22/411 0.0024532049 
+
+ 2. 显著富集的细胞组分:
+ GO:0030686                   90S preribosome     6/421 0.002306646 
+
+ 3. 显著富集的分子功能:
+ GO:0045296                         cadherin binding    19/418 0.02775486 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0008380                        RNA splicing    28/411 0.0024532049 
+
+ 2. 显著富集的细胞组分:
+ GO:0016363                    nuclear matrix    12/421 0.002374630 
+
+ 3. 显著富集的分子功能:
+ GO:0046982      protein heterodimerization activity    20/418 0.02775486 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0006417           regulation of translation    27/411 0.0024532049 
+
+ 2. 显著富集的细胞组分:
+ GO:0030684                       preribosome    10/421 0.008324866 
+
+ 3. 显著富集的分子功能:
+ GO:0031491                       nucleosome binding     8/418 0.02775486 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+                                                                                                                                                                                    geneID 
+
+ 2. 显著富集的细胞组分:
+                                                                                           geneID 
+
+ 3. 显著富集的分子功能:
+                                                                                                                                                         geneID 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0002181                                                                         AKT2/RPL3/NCBP2/RPLP1/YBX1/RPL13A/RPL38/RPS15A/PKM/SARS1/HNRNPU/RPL35A/RPL28/RPL32/HNRNPD/EIF4A2/RPL19 
+
+ 2. 显著富集的细胞组分:
+ GO:0022625                               RPL3/RPLP1/RPL13A/RPL38/RPL7L1/RPL35A/RPL28/RPL32/RPL19 
+
+ 3. 显著富集的分子功能:
+ GO:0003713                                       KDM1A/SMARCC1/SMARCD2/BRD4/KAT8/TRIM25/ATXN7L3/HYAL2/NUCKS1/CARM1/PML/SMARCA4/PKM/FUS/CBFB/ARID1A/HMGB2/EP300 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0061484                                                                                                                                       NLE1/GATA2/OCIAD2/SOX4/GLIS2/UBAP2L/ADAR 
+
+ 2. 显著富集的细胞组分:
+ GO:0034399 NUP93/SMARCC1/SMARCD2/KAT8/CHMP1A/ANXA2/CENPW/MAEA/PML/SMARCA4/DCAF7/HNRNPU/SFPQ/ATF4 
+
+ 3. 显著富集的分子功能:
+ GO:0140297 KDM1A/GATA2/CEBPG/KAT8/ARNT/CALR/PER1/CTDP1/ID4/MAP3K10/NUCKS1/CARM1/MED25/SMARCA4/SKI/PARP1/ARID1A/ZBTB7A/HMGB2/ATF4/ID3/NOC2L/SETD1A/EP300/NOTCH2 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0034504                                          NUP93/CHCHD10/COL1A1/KPNB1/CALR/AKT1/HYAL2/NUP88/HEATR1/PML/HNRNPU/PAF1/PARP1/YWHAE/DVL1/ZBTB7A/ELAVL1/GLIS2/NOP53/EP300/TMEM201/ADAR 
+
+ 2. 显著富集的细胞组分:
+ GO:0030686                                                    TBL3/PES1/NOP14/HEATR1/NOC2L/UTP18 
+
+ 3. 显著富集的分子功能:
+ GO:0045296                                  PPP1R13L/PI4KA/MYH9/MICALL1/TRIM25/FXYD5/EZR/ANXA2/PRDX6/FASN/PKM/YWHAE/PAK4/MPRIP/PAICS/DNAJB1/EEF2/SERBP1/ATXN2L 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0008380 CLK3/SNRNP70/NCBP2/ACIN1/DAZAP1/HNRNPUL1/HNRNPR/ATXN7L3/UBL5/YBX1/SYF2/RBM15/SRSF2/PRDX6/FAM98B/HNRNPL/FUS/KHDC4/HNRNPU/SNIP1/PTBP1/ZBTB7A/SFPQ/SRRM2/PRPF3/SUGP2/TSEN2/ZRANB2 
+
+ 2. 显著富集的细胞组分:
+ GO:0016363            SMARCC1/SMARCD2/KAT8/CHMP1A/ANXA2/CENPW/MAEA/PML/SMARCA4/DCAF7/HNRNPU/SFPQ 
+
+ 3. 显著富集的分子功能:
+ GO:0046982                               H2BC5/ARNT/KRT10/TENM3/PPP2R1A/H2AC8/SAE1/CENPW/PML/ATP1A1/KCNK1/YWHAE/MIGA1/H2BC8/P4HB/H4C8/ATF4/H2BC21/ERBB2/ATP1B1 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
+
+===== DOID:4465疾病中m1A相关基因GO富集分析报告 =====
+
+ 分析基因数量: 558 
+ 预测概率阈值: 0.5 
+
+ 1. 显著富集的生物过程:
+ GO:0006417                TNRC6A/EIF4G3/AKT2/NCBP2/CALR/YBX1/AKT1/RPL13A/RPL38/PML/PKM/SARS1/HNRNPU/POLDIP3/SOX4/EPRS1/ABCF1/ELAVL1/EIF1B/HNRNPD/ATF4/EIF4A2/EEF2/PUM1/ERBB2/LARP6/SERBP1 
+
+ 2. 显著富集的细胞组分:
+ GO:0030684                             TBL3/PES1/NOP14/HEATR1/RPS15A/RRP15/FBL/NOC2L/MRTO4/UTP18 
+
+ 3. 显著富集的分子功能:
+ GO:0031491                                                                                             SMARCC1/SMARCD2/SMARCA4/GATAD2B/PARP1/ARID1A/VRK1/NOC2L 
+
+ ===== 生物学意义解读 =====
+
+1. 亚细胞定位分析:
+   - 显著富集位置:lateral plasma membrane, cytoplasmic stress granule, cytoplasmic ribonucleoprotein granule
+   - 细胞核富集: 表明m1A修饰可能影响转录调控
+   - 细胞质富集: 提示m1A可能参与mRNA翻译调控
+   - 膜结构富集: 可能涉及细胞信号转导过程
+
+2. 分子功能分析:
+   - 主要功能:transcription coactivator activity, DNA-binding transcription factor binding, cadherin binding
+   - 结合功能: 表明m1A相关蛋白可能参与蛋白-DNA/RNA相互作用
+   - 酶活性: 提示可能涉及RNA修饰酶的功能
+
+3. 生物过程分析:
+   - 主要过程:regulation of translation, negative regulation of DNA-templated transcription, elongation, regulation of intracellular steroid hormone receptor signaling pathway
+   - 调控过程: 表明m1A修饰可能参与基因表达调控
+   - 发育过程: 提示m1A可能影响细胞分化和发育
+
+
