@@ -1,0 +1,1 @@
+THGC_MDA/data/m1A_mean.csv filter=lfs diff=lfs merge=lfs -text
